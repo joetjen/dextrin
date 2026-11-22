@@ -1,0 +1,9 @@
+edition = "2023";
+package e;
+option features.field_presence = IMPLICIT;
+message M {
+  int32 a = 1 [features.field_presence = EXPLICIT];
+  M child = 2 [features.message_encoding = DELIMITED];
+  extensions 100 to max;
+}
+extend M { int32 ext = 100; }

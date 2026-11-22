@@ -1,0 +1,38 @@
+// A service file as APIs write them: google.api.http and protovalidate options,
+// a CEL rule, keywords as field names, streams, reserved ranges.
+syntax = "proto3";
+
+package library.v1;
+
+import "google/api/annotations.proto";
+import "buf/validate/validate.proto";
+
+/**
+ * A shelf.
+ */
+message Shelf {
+  string name = 1 [(buf.validate.field).string.pattern = "^shelves/[0-9]+$"];
+  string theme = 2;
+  int32 message = 3;          // keyword as a field name
+  optional string option = 4; // likewise
+  repeated string map = 5;
+  enum Kind { KIND_UNSPECIFIED = 0; KIND_FICTION = 1 [deprecated = true]; }
+  Kind kind = 6;
+  option (buf.validate.message).cel = {
+    id: "theme_or_name",
+    message: "theme must be set",
+    expression: "this.theme != ''"
+  };
+}
+
+service Library {
+  rpc GetShelf(GetShelfRequest) returns (Shelf) {
+    option (google.api.http) = {
+      get: "/v1/{name=shelves/*}"
+      additional_bindings { post: "/v1/shelves:get" body: "*" }
+    };
+  }
+  rpc ListStream(stream GetShelfRequest) returns (stream Shelf);
+}
+
+message GetShelfRequest { string name = 1; reserved 2 to 4; reserved "x"; }
