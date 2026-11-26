@@ -28,7 +28,8 @@ checked; in 2019-09 and 2020-12 the format goes to `meta`.
 
 Jan, 2026-11-17: convert JSON Schema to DXNS with a mix task, an npm
 script and a PHP command, MongoDB's `$jsonSchema` (`bsonType`)
-included. YAML input is T675. The converter follows the decisions of
+included. A schema written in YAML is read by the same tools
+([yaml.md](yaml.md), T675). The converter follows the decisions of
 [typespec.md](typespec.md): logical types, unknown formats kept in
 `meta`, deprecation, versions as Way B where they apply.
 
@@ -45,6 +46,8 @@ Where it can't, the converter says so (see "What can't be exact").
 | PHP | `bin/dextrin from-json-schema ...`, the same options |
 | Library | `Dextrin.Convert.JsonSchema.to_dxns(map, opts)` and its ports, returning the DXNS document and the list of what is not exact |
 
+- A file named `.yaml` or `.yml` is read as YAML ([yaml.md](yaml.md)),
+  any other as JSON.
 - The output is one `.dxns` document, written by the formatter.
 - `--strict` exits non-zero when anything is not exact; without it,
   each such place is printed as a warning and kept in `meta`.

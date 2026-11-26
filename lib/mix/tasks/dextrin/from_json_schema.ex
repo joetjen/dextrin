@@ -2,10 +2,14 @@ defmodule Mix.Tasks.Dextrin.FromJsonSchema do
   @moduledoc """
   Converts JSON Schema to DXNS (`Dextrin.Convert.JsonSchema`,
   design/json-schema.md): drafts 04, 06, 07, 2019-09 and 2020-12, and
-  MongoDB's `$jsonSchema` with `bsonType`.
+  MongoDB's `$jsonSchema` with `bsonType`, written in JSON or in YAML.
 
       $ mix dextrin.from_json_schema order.json --out order.dxns
+      $ mix dextrin.from_json_schema order.yaml --out order.dxns
       $ mix dextrin.from_json_schema api.json --schemas schemas/ --name Api
+
+  A file named `.yaml` or `.yml` is read as YAML 1.2 with the core
+  schema (`Dextrin.Convert.Yaml`, design/yaml.md), any other as JSON.
 
   The first file is the root. A `$ref` to another document is resolved
   among the files given and those under `--schemas DIR`, by `$id` or by
@@ -32,7 +36,7 @@ defmodule Mix.Tasks.Dextrin.FromJsonSchema do
 
   alias Dextrin.Convert.JsonSchema
 
-  @shortdoc "Converts JSON Schema (and MongoDB's $jsonSchema) to DXNS"
+  @shortdoc "Converts JSON Schema (and MongoDB's $jsonSchema), in JSON or YAML, to DXNS"
 
   @switches [
     out: :string,
@@ -74,11 +78,11 @@ defmodule Mix.Tasks.Dextrin.FromJsonSchema do
     end
   end
 
-  # Every .json file under `dir`, but those given already.
+  # Every .json, .yaml and .yml file under `dir`, but those given already.
   defp under(nil, _given), do: []
 
   defp under(dir, given) do
-    Path.join(dir, "**/*.json")
+    Path.join(dir, "**/*.{json,yaml,yml}")
     |> Path.wildcard()
     |> Enum.sort()
     |> Enum.reject(&(&1 in given))
