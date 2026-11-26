@@ -1,8 +1,8 @@
 # JSON Schema written in YAML (T675)
 
 Status: built in Elixir, 2026-11-26 (`Dextrin.Convert.Yaml`, read by
-`mix dextrin.from_json_schema` for `.yaml` and `.yml` files); node and
-PHP follow.
+`mix dextrin.from_json_schema` for `.yaml` and `.yml` files); ported to
+node, not yet merged; PHP is next.
 
 ## Decisions (Jan, 2026-11-25)
 

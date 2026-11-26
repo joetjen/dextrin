@@ -222,6 +222,22 @@ defmodule Dextrin.Convert.YamlTest do
       assert refused("a: !local x") =~ "no JSON value"
       assert refused("a: !!int abc") =~ "1:4: "
     end
+
+    test "a scalar with a line break at its end is no number" do
+      assert refused("a: !!int |\n  12\n") ==
+               ~S|1:4: the tag !!int does not take "12\n"|
+
+      assert refused(~S|a: !!int "12\n"|) == ~S|1:4: the tag !!int does not take "12\n"|
+      assert refused(~S|a: !!int "0x1F\n"|) =~ "1:4: the tag !!int does not take"
+      assert refused(~S|a: !!float "1.5\n"|) =~ "1:4: the tag !!float does not take"
+      assert refused(~S|a: !!float ".inf\n"|) =~ "1:4: the tag !!float does not take"
+    end
+
+    test "!!float refuses an integer too large for a float" do
+      big = "1" <> String.duplicate("0", 400)
+      assert refused("a: !!float #{big}") == "1:4: #{big} is too large for a float"
+      assert yaml("a: #{big}") == json(~s|{"a": #{big}}|)
+    end
   end
 
   describe "documents" do
@@ -269,6 +285,14 @@ defmodule Dextrin.Convert.YamlTest do
       check all(value <- json_value(), max_runs: 300) do
         text = block(value, 0)
         assert Yaml.decode(text) == {:ok, ordered(value)}, text
+      end
+    end
+
+    property "any text is read or refused, never raised on" do
+      check all(text <- yaml_ish(), max_runs: 1000) do
+        assert match?({:ok, _}, Yaml.decode_all(text)) or
+                 match?({:error, "" <> _}, Yaml.decode_all(text)),
+               inspect(text)
       end
     end
   end
@@ -354,6 +378,93 @@ defmodule Dextrin.Convert.YamlTest do
         |> map(&{:pairs, &1})
       ])
     end)
+  end
+
+  # Text made of YAML's own pieces, so that most of it gets past the
+  # first character: tags, block and flow indicators, numbers at their
+  # limits, escapes, directives, and line breaks where they hurt.
+  defp yaml_ish do
+    piece =
+      one_of([
+        string(:printable, max_length: 4),
+        member_of(
+          ~w(!!int !!float !!bool !!null !!str !!map !!seq ! !<tag:yaml.org,2002:int> &a *a) ++
+            [
+              "- ",
+              ": ",
+              "? ",
+              " ",
+              "  ",
+              "\n",
+              "\t",
+              "\r\n",
+              "|",
+              "|-",
+              "|+",
+              ">",
+              ">2",
+              "\"",
+              "'",
+              "[",
+              "]",
+              "{",
+              "}",
+              ",",
+              "#",
+              "%YAML 1.2\n",
+              "%TAG !y! tag:yaml.org,2002:\n",
+              "---\n",
+              "...\n",
+              "\\u",
+              "\\x",
+              "\\U",
+              "\\uD800",
+              "\\",
+              "12",
+              "-0",
+              "0o17",
+              "0x",
+              "0xfF",
+              "1.",
+              ".5",
+              "1e400",
+              "-1e-400",
+              ".inf",
+              ".nan",
+              "null",
+              "true",
+              "~",
+              "1" <> String.duplicate("0", 400),
+              "\u00e9",
+              "\uFEFF"
+            ]
+        )
+      ])
+
+    map(list_of(one_of([piece, tagged_scalar()]), max_length: 24), &Enum.join/1)
+  end
+
+  # A tag on a number-like scalar in each style, its text ending where a
+  # conversion is likeliest to choke: a line break, an escape, a limit.
+  defp tagged_scalar do
+    gen all(
+          tag <- member_of(~w(!!int !!float !!bool !!null !!str)),
+          number <-
+            member_of(
+              ["12", "-0", "0o17", "0x1F", "1.5", "1e3", "1e400", ".inf", ".nan", "true", "null"] ++
+                ["1" <> String.duplicate("0", 400), "0x" <> String.duplicate("f", 300)]
+            ),
+          ending <- member_of(["", " ", "\n", "\n\n"]),
+          style <- member_of([:plain, :single, :double, :literal, :folded])
+        ) do
+      case style do
+        :plain -> "#{tag} #{number}#{ending}"
+        :single -> "#{tag} '#{number}#{ending}'"
+        :double -> "#{tag} \"#{number}#{String.replace(ending, "\n", "\\n")}\""
+        :literal -> "#{tag} |+\n  #{number}#{ending}"
+        :folded -> "#{tag} >\n  #{number}#{ending}"
+      end
+    end
   end
 
   # The value the reader answers: a map with its keys' order.
