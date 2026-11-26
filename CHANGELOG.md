@@ -76,6 +76,18 @@ What DXNS lacked to say every TypeSpec type exactly
   passes the official JSON-Schema-Test-Suite (23.1.0) but for 113 of
   4,650 required tests, each listed with its reason; what it can't say
   exactly is reported, and `--strict` refuses it.
+- **JSON Schema written in YAML** (design/yaml.md): `mix
+  dextrin.from_json_schema` and `Dextrin.Convert.JsonSchema` read a
+  `.yaml` or `.yml` schema, also under `--schemas`, to the same DXNS as
+  the schema in JSON, and a `$ref` may point from one to the other.
+  `Dextrin.Convert.Yaml` is Dextrin's own YAML 1.2 reader with the core
+  schema, depending on nothing: mappings keep their key order, an alias
+  is a copy of its node, and an error says its line and column. It
+  refuses what JSON cannot say (a collection or alias as a key, `?`
+  explicit keys, tags beyond the core schema's, `.inf`, `.nan`, YAML
+  1.1's `<<` merge key and `%YAML 1.1`), and passes the official
+  yaml-test-suite (data-2022-01-17) but for 33 of 402 cases, each
+  listed with its reason.
 - **Deprecation warnings** (DXNS.md §1b): `deprecated:` on a schema, one
   version of it, a named type, a field's type, a variant or an enum
   value now warns -- when a schema that uses it compiles

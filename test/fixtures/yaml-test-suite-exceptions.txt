@@ -1,0 +1,45 @@
+# yaml-test-suite cases the YAML reader does not pass, by reason
+# (design/yaml.md, "What the reader refuses"). One case per line, its
+# id first. The suite test fails on any other failure, and on any line
+# here that passes.
+
+## A mapping key that is an alias: a JSON key is a string, written in place.
+26DV Whitespace around colon in mappings
+E76Z Aliases in Implicit Block Mapping
+
+## An explicit key (? key): JSON Schema keys are written before their colon, on one line.
+35KP Tags for Root Objects
+5WE3 Spec Example 8.17. Explicit Block Mapping Entries
+7W2P Block Mapping with Missing Values
+A2M4 Spec Example 6.2. Indentation Indicators
+CT4Q Spec Example 7.20. Single Pair Explicit Entry
+GH63 Mixed Block Mapping (explicit to implicit)
+JTV5 Block Mapping with Multiline Scalars
+L94M Tags in Explicit Mapping
+RR7F Mixed Block Mapping (implicit to explicit)
+S9E8 Spec Example 5.3. Block Structure Indicators
+X8DW Explicit key and value seperated by comment
+ZWK4 Key with anchor after missing explicit mapping value
+
+## A tag the core schema does not have: no JSON value means it, and JSON Schema reads none.
+2XXW Spec Example 2.25. Unordered Sets
+565N Construct Binary
+5TYM Spec Example 6.21. Local Tag Prefix
+6CK3 Spec Example 6.26. Tag Shorthands
+6WLZ Spec Example 6.18. Primary Tag Handle [1.3]
+7FWL Spec Example 6.24. Verbatim Tags
+9WXW Spec Example 6.18. Primary Tag Handle
+C4HZ Spec Example 2.24. Global Tags
+CC74 Spec Example 6.20. Tag Handles
+CUP7 Spec Example 5.6. Node Property Indicators
+J7PZ Spec Example 2.26. Ordered Mappings
+M5C3 Spec Example 8.21. Block Scalar Nodes
+P76L Spec Example 6.19. Secondary Tag Handle
+UGM3 Spec Example 2.27. Invoice
+Z67P Spec Example 8.21. Block Scalar Nodes [1.3]
+Z9M4 Spec Example 6.22. Global Tag Prefix
+
+## A %YAML 1.1 directive: 1.1 resolves yes, on and octals differently, so the reader reads 1.2 only.
+MUS6/02 Directive variants
+MUS6/03 Directive variants
+MUS6/04 Directive variants

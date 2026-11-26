@@ -372,7 +372,8 @@ So a change deploys like this:
 - **`mix dextrin.*`** — `validate`, `encode`, `decode`, `format`,
   `compat` (the schema version discipline check, for CI), `check` (a
   tree of `.dxns` files), `docs`, `from_json_schema` (JSON Schema,
-  drafts 04 to 2020-12, and MongoDB's `$jsonSchema`, to DXNS),
+  drafts 04 to 2020-12, and MongoDB's `$jsonSchema`, written in JSON
+  or YAML, to DXNS),
   `from_typespec` (TypeSpec to DXNS, through TypeSpec's compiler and the
   `@joetjen/dextrin-typespec` emitter), `gen.elixir` (Elixir modules that
   read and check every version of a schema with generated code),

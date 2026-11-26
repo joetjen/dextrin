@@ -22,7 +22,10 @@ defmodule Dextrin.Convert.JsonSchema do
       become `* K => V` entries and `- *`; `unevaluatedProperties` and
       `unevaluatedItems` are worked out where it can be told from the
       schema alone;
-    * references stay within the documents given: nothing is fetched.
+    * references stay within the documents given: nothing is fetched;
+    * a document named `.yaml` or `.yml` is read as YAML 1.2
+      (`Dextrin.Convert.Yaml`, design/yaml.md) to the same values as
+      the document in JSON.
   """
 
   alias Dextrin.{Keyword, Struct, Symbol, Tuple}
@@ -33,9 +36,11 @@ defmodule Dextrin.Convert.JsonSchema do
   @type inexact :: %{path: String.t(), why: String.t()}
 
   @typedoc """
-  A schema document to convert: its JSON text, or one decoded with
-  `decode_json/1`, and where it came from (a path or a URI), which
-  relative references resolve against when it has no `$id`.
+  A schema document to convert: its text, or one decoded with
+  `decode_json/1` or `Dextrin.Convert.Yaml.decode/1`, and where it came
+  from (a path or a URI), which relative references resolve against
+  when it has no `$id`. Text from a source named `.yaml` or `.yml` is
+  read as YAML (design/yaml.md), any other as JSON.
   """
   @type source :: {String.t(), String.t() | map()}
 
@@ -135,9 +140,9 @@ defmodule Dextrin.Convert.JsonSchema do
     Enum.reduce_while(sources, {:ok, []}, fn {where, schema}, {:ok, acc} ->
       case schema do
         text when is_binary(text) ->
-          case decode_json(text) do
+          case decode_text(where, text) do
             {:ok, value} -> {:cont, {:ok, [{where, value} | acc]}}
-            {:error, why} -> {:halt, {:error, "#{where}: #{why}"}}
+            {:error, why} -> {:halt, {:error, why}}
           end
 
         value ->
@@ -147,6 +152,17 @@ defmodule Dextrin.Convert.JsonSchema do
     |> case do
       {:ok, docs} -> {:ok, Enum.reverse(docs)}
       error -> error
+    end
+  end
+
+  # A source named .yaml or .yml is YAML (T675, design/yaml.md); any
+  # other, JSON. Both answer the same shape. A YAML error says the line
+  # and the column: `order.yaml:3:7: why`.
+  defp decode_text(where, text) do
+    if Path.extname(where) in [".yaml", ".yml"] do
+      with {:error, why} <- Dextrin.Convert.Yaml.decode(text), do: {:error, "#{where}:#{why}"}
+    else
+      with {:error, why} <- decode_json(text), do: {:error, "#{where}: #{why}"}
     end
   end
 
