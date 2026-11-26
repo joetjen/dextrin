@@ -87,7 +87,9 @@ What DXNS lacked to say every TypeSpec type exactly
   explicit keys, tags beyond the core schema's, `.inf`, `.nan`, YAML
   1.1's `<<` merge key and `%YAML 1.1`), and passes the official
   yaml-test-suite (data-2022-01-17) but for 33 of 402 cases, each
-  listed with its reason.
+  listed with its reason. It never raises: any text is read or refused
+  with its position, a tagged number ending in a line break (`!!int
+  "12\n"`) and an integer too large for `!!float` included.
 - **Deprecation warnings** (DXNS.md §1b): `deprecated:` on a schema, one
   version of it, a named type, a field's type, a variant or an enum
   value now warns -- when a schema that uses it compiles

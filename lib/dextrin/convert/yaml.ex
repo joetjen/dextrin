@@ -176,7 +176,7 @@ defmodule Dextrin.Convert.Yaml do
   defp directives(st, seen?) do
     if not eof?(st) and st.col == 0 and peek(st) == ?% do
       words =
-        Regex.replace(~r/[ \t]+#.*$/, line(st), "")
+        Regex.replace(~r/[ \t]+#.*\z/, line(st), "")
         |> String.split([" ", "\t"], trim: true)
 
       st = directive(st, words)
@@ -191,7 +191,7 @@ defmodule Dextrin.Convert.Yaml do
 
     case args do
       [version] ->
-        case Regex.run(~r/^1\.(\d+)$/, version) do
+        case Regex.run(~r/^1\.(\d+)\z/, version) do
           [_, minor] when byte_size(minor) > 1 or minor >= "2" ->
             %{st | version: version}
 
@@ -214,7 +214,7 @@ defmodule Dextrin.Convert.Yaml do
   defp directive(st, ["%TAG" | args]) do
     case args do
       [handle, prefix] ->
-        unless handle =~ ~r/^!([0-9A-Za-z-]*!)?$/,
+        unless handle =~ ~r/^!([0-9A-Za-z-]*!)?\z/,
           do: fail(st, "#{handle} is no tag handle: !, !! or !name!")
 
         if Map.get(st.handles, handle) != Map.get(@handles, handle),
@@ -656,7 +656,7 @@ defmodule Dextrin.Convert.Yaml do
 
   defp tag_of(token, st) do
     {handle, suffix} =
-      case Regex.run(~r/^(!(?:[0-9A-Za-z-]*!)?)(.*)$/, token) do
+      case Regex.run(~r/^(!(?:[0-9A-Za-z-]*!)?)(.*)\z/, token) do
         [_, "!", suffix] -> {"!", suffix}
         [_, handle, suffix] -> {handle, suffix}
       end
@@ -697,14 +697,24 @@ defmodule Dextrin.Convert.Yaml do
 
     case {kind, value} do
       {"int", v} when is_integer(v) -> v
-      {"float", v} when is_number(v) -> v * 1.0
+      {"float", v} when is_number(v) -> to_float(v, text, at)
       {"bool", v} when is_boolean(v) -> v
       {"null", nil} -> nil
       _ -> fail(at, "the tag !!#{kind} does not take #{inspect(text)}")
     end
   end
 
-  # YAML 1.2's core schema (10.3.2).
+  # An integer past the largest float is refused, as a float written
+  # that large is.
+  defp to_float(v, text, at) do
+    v * 1.0
+  rescue
+    ArithmeticError -> fail(at, "#{text} is too large for a float")
+  end
+
+  # YAML 1.2's core schema (10.3.2). Every pattern in this file ends at
+  # \z: $ also matches before a final line break, which a quoted or
+  # block scalar under a tag can end with.
   defp resolve(text, at) do
     cond do
       text in ["", "~", "null", "Null", "NULL"] ->
@@ -716,19 +726,19 @@ defmodule Dextrin.Convert.Yaml do
       text in ["false", "False", "FALSE"] ->
         false
 
-      text =~ ~r/^[-+]?[0-9]+$/ ->
+      text =~ ~r/^[-+]?[0-9]+\z/ ->
         String.to_integer(text)
 
-      text =~ ~r/^0o[0-7]+$/ ->
+      text =~ ~r/^0o[0-7]+\z/ ->
         String.to_integer(binary_part(text, 2, byte_size(text) - 2), 8)
 
-      text =~ ~r/^0x[0-9a-fA-F]+$/ ->
+      text =~ ~r/^0x[0-9a-fA-F]+\z/ ->
         String.to_integer(binary_part(text, 2, byte_size(text) - 2), 16)
 
-      text =~ ~r/^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$/ ->
+      text =~ ~r/^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?\z/ ->
         float!(text, at)
 
-      text =~ ~r/^([-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$/ ->
+      text =~ ~r/^([-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))\z/ ->
         fail(at, "#{text} has no JSON value: JSON has no infinite numbers and no NaN")
 
       true ->
@@ -737,7 +747,7 @@ defmodule Dextrin.Convert.Yaml do
   end
 
   defp float!(text, at) do
-    [_, sign, int, frac, exp] = Regex.run(~r/^([-+]?)([0-9]*)\.?([0-9]*)(.*)$/, text)
+    [_, sign, int, frac, exp] = Regex.run(~r/^([-+]?)([0-9]*)\.?([0-9]*)(.*)\z/, text)
     int = if int == "", do: "0", else: int
     frac = if frac == "", do: "0", else: frac
     sign = if sign == "-", do: "-", else: ""
@@ -939,7 +949,7 @@ defmodule Dextrin.Convert.Yaml do
   defp hex(st, digits, at) do
     text = binary_part(line(st), st.col, min(digits, byte_size(line(st)) - st.col))
 
-    if byte_size(text) == digits and text =~ ~r/^[0-9a-fA-F]+$/,
+    if byte_size(text) == digits and text =~ ~r/^[0-9a-fA-F]+\z/,
       do: {String.to_integer(text, 16), advance(st, digits)},
       else: fail(at, "an escape needs #{digits} hexadecimal digits")
   end
@@ -1426,7 +1436,7 @@ defmodule Dextrin.Convert.Yaml do
   defp ws_before?(st), do: :binary.at(line(st), st.col - 1) in [?\s, ?\t]
 
   # Whether only white space comes before `st` on its line.
-  defp fresh?(st), do: binary_part(line(st), 0, st.col) =~ ~r/^[ \t]*$/
+  defp fresh?(st), do: binary_part(line(st), 0, st.col) =~ ~r/^[ \t]*\z/
 
   defp no_tab!(st) do
     case :binary.match(binary_part(line(st), 0, st.col), "\t") do
@@ -1438,7 +1448,7 @@ defmodule Dextrin.Convert.Yaml do
   # A compact collection after `- ` is indented by the spaces before it,
   # so no tab may be among them.
   defp no_tab_before!(st) do
-    gap = Regex.run(~r/[ \t]*$/, binary_part(line(st), 0, st.col)) |> hd()
+    gap = Regex.run(~r/[ \t]*\z/, binary_part(line(st), 0, st.col)) |> hd()
 
     if String.contains?(gap, "\t"),
       do: fail(st, "a tab before a block collection: YAML indents with spaces")
