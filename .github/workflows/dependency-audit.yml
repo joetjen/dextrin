@@ -58,8 +58,33 @@ jobs:
         if: always()
         run: cat "$GITHUB_WORKSPACE/audit.txt"
 
-      - name: Email report
+      - name: Check mail settings
+        id: mail
         if: always()
+        env:
+          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+        run: |
+          missing=""
+          for name in SMTP_SERVER SMTP_PORT SMTP_USERNAME SMTP_PASSWORD SMTP_FROM; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Audit mail not sent::Secrets not set:$missing. The report is in the log above, but no mail was sent."
+            echo "### Audit mail NOT sent" >> "$GITHUB_STEP_SUMMARY"
+            echo "Repository secrets not set:$missing. The report is in the Print report step; set the secrets to get it by mail." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Email report
+        if: always() && steps.mail.outputs.ready == 'true'
         uses: dawidd6/action-send-mail@v18
         with:
           server_address: ${{ secrets.SMTP_SERVER }}
@@ -67,7 +92,7 @@ jobs:
           secure: true
           username: ${{ secrets.SMTP_USERNAME }}
           password: ${{ secrets.SMTP_PASSWORD }}
-          from: GitHub Actions <${{ secrets.SMTP_USERNAME }}>
+          from: GitHub Actions <${{ secrets.SMTP_FROM }}>
           to: oetjenj@gmail.com
           subject: "[${{ github.repository }}] Monthly dependency audit"
           body: file://audit.txt
